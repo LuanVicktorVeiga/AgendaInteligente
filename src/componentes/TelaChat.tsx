@@ -12,6 +12,7 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
 
   useEffect(() => {
     let ativo = true
+    let revisao = 0
     const cliente = supabase
     const mesclar = (novas: Mensagem[]) => setMensagens((atuais) => {
       const mapa = new Map(atuais.map((mensagem) => [mensagem.id, mensagem]))
@@ -20,8 +21,14 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
     })
     async function recuperar() {
       if (!cliente) return
+      const revisaoAtual = ++revisao
+      if (!navigator.onLine) {
+        setStatus('Rede desconectada')
+        return
+      }
+      setStatus('Recuperando mensagens...')
       const { data, error } = await cliente.from('messages').select('id, author_id, body, created_at').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
-      if (!ativo) return
+      if (!ativo || revisaoAtual !== revisao) return
       if (error) setStatus(`Falha: ${error.message}`)
       else { mesclar(data); setStatus('Conectado') }
     }
@@ -29,8 +36,33 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
     if (!cliente) return () => { ativo = false }
     const canal = cliente.channel(`chat-${roomId}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `room_id=eq.${roomId}` }, (evento) => {
       if (ativo) mesclar([evento.new as Mensagem])
-    }).subscribe((estado) => { if (ativo) setStatus(estado === 'SUBSCRIBED' ? 'Conectado' : estado) })
-    return () => { ativo = false; void cliente.removeChannel(canal) }
+    }).subscribe((estado) => {
+      if (!ativo) return
+      if (estado === 'SUBSCRIBED') void recuperar()
+      else if (estado === 'CHANNEL_ERROR' || estado === 'TIMED_OUT') setStatus('Reconectando...')
+      else setStatus(estado)
+    })
+
+    function aoVoltarRede() {
+      void recuperar()
+    }
+
+    function aoAlterarVisibilidade() {
+      if (document.visibilityState === 'visible') void recuperar()
+    }
+
+    window.addEventListener('online', aoVoltarRede)
+    window.addEventListener('offline', aoVoltarRede)
+    document.addEventListener('visibilitychange', aoAlterarVisibilidade)
+
+    return () => {
+      ativo = false
+      ++revisao
+      window.removeEventListener('online', aoVoltarRede)
+      window.removeEventListener('offline', aoVoltarRede)
+      document.removeEventListener('visibilitychange', aoAlterarVisibilidade)
+      void cliente.removeChannel(canal)
+    }
   }, [roomId])
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
