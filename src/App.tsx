@@ -56,6 +56,8 @@ function App() {
   const [amigos, setAmigos] = useState<Array<{ friend_id: string; email: string; room_id: string }>>([])
   const [amigoSelecionado, setAmigoSelecionado] = useState<{ friend_id: string; email: string; room_id: string } | null>(null)
   const ultimaVersaoSalva = useRef('')
+  const temporizadorSalvamentoRef = useRef<number | null>(null)
+  const salvandoRef = useRef<Promise<boolean> | null>(null)
 
   useEffect(() => {
     if (!supabase) return
@@ -242,6 +244,8 @@ function App() {
     setTitulo('')
     setConteudo('')
     setTipoConteudo('nota')
+    setErro(null)
+    setStatusSalvamento('')
     ultimaVersaoSalva.current = ''
     setConsultaClima(carregarConsultaClima(CHAVE_CLIMA_RASCUNHO))
     setPaginaEditor(true)
@@ -252,62 +256,83 @@ function App() {
     setTitulo(nota.title)
     setConteudo(nota.content)
     setTipoConteudo(nota.type ?? 'nota')
+    setErro(null)
+    setStatusSalvamento('')
     setConsultaClima(carregarConsultaClima(chaveClimaNota(nota.id)))
     ultimaVersaoSalva.current = `${nota.title}\n${nota.content}\n${nota.type ?? 'nota'}`
     setPaginaEditor(true)
   }
 
-  const salvarNoSupabase = useCallback(async (fecharEditor: boolean) => {
+  const salvarNoSupabase = useCallback(async (): Promise<boolean> => {
     const tituloTratado = titulo.trim()
     const conteudoTratado = conteudo.trim()
     const versaoAtual = `${tituloTratado}\n${conteudoTratado}\n${tipoConteudo}`
     const usuarioId = sessao?.user.id
 
     if (!tituloTratado || (!conteudoTratado && !notaSelecionada) || !salaId || !usuarioId || versaoAtual === ultimaVersaoSalva.current) {
-      return
+      return true
     }
 
     if (!supabase) {
       setErro('Supabase não configurado. Verifique VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.')
-      return
+      return false
     }
 
+    const cliente = supabase
     setStatusSalvamento('Salvando...')
     setErro(null)
+    let salvou = false
 
-    if (notaSelecionada) {
-      const { data, error } = await supabase.from('notas').update({ titulo: tituloTratado, conteudo: conteudoTratado, tipo: tipoConteudo }).eq('id', notaSelecionada).select('id, titulo, conteudo, tipo, room_id, atualizado_em').single()
-      if (error) {
-        setErro(`Não foi possível atualizar a nota: ${error.message}`)
-        setStatusSalvamento('')
-      } else {
-        setNotas((atuais) => atuais.map((nota) => nota.id === notaSelecionada ? converterNota(data, salaId) : nota))
-        ultimaVersaoSalva.current = versaoAtual
-        setStatusSalvamento('Salvo')
-        if (fecharEditor) voltarParaLista()
-      }
-    } else {
-      const { data, error } = await supabase.from('notas').insert({ titulo: tituloTratado, conteudo: conteudoTratado, tipo: tipoConteudo, room_id: salaId, autor_id: usuarioId }).select('id, titulo, conteudo, tipo, atualizado_em').single()
-      if (error) {
-        setErro(`Não foi possível criar a nota: ${error.message}`)
-        setStatusSalvamento('')
-      } else {
-        const notaCriada = converterNota(data)
-        const consultaRascunho = carregarConsultaClima(CHAVE_CLIMA_RASCUNHO)
-        if (consultaRascunho) {
-          localStorage.setItem(chaveClimaNota(notaCriada.id), JSON.stringify(consultaRascunho))
-          localStorage.removeItem(CHAVE_CLIMA_RASCUNHO)
-          setConsultaClima(consultaRascunho)
+    const operacao = (async () => {
+      try {
+        if (notaSelecionada) {
+          const { data, error } = await cliente.from('notas').update({ titulo: tituloTratado, conteudo: conteudoTratado, tipo: tipoConteudo }).eq('id', notaSelecionada).select('id, titulo, conteudo, tipo, room_id, atualizado_em').single()
+          if (error) throw new Error(error.message)
+          setNotas((atuais) => atuais.map((nota) => nota.id === notaSelecionada ? converterNota(data, salaId) : nota))
+        } else {
+          const { data, error } = await cliente.from('notas').insert({ titulo: tituloTratado, conteudo: conteudoTratado, tipo: tipoConteudo, room_id: salaId, autor_id: usuarioId }).select('id, titulo, conteudo, tipo, room_id, atualizado_em').single()
+          if (error) throw new Error(error.message)
+          const notaCriada = converterNota(data, salaId)
+          const consultaRascunho = carregarConsultaClima(CHAVE_CLIMA_RASCUNHO)
+          if (consultaRascunho) {
+            localStorage.setItem(chaveClimaNota(notaCriada.id), JSON.stringify(consultaRascunho))
+            localStorage.removeItem(CHAVE_CLIMA_RASCUNHO)
+            setConsultaClima(consultaRascunho)
+          }
+          setNotas((atuais) => [notaCriada, ...atuais])
+          setNotaSelecionada(notaCriada.id)
         }
-        setNotas((atuais) => [converterNota(data), ...atuais])
-        setNotaSelecionada(notaCriada.id)
         ultimaVersaoSalva.current = versaoAtual
         setStatusSalvamento('Salvo')
-        if (fecharEditor) voltarParaLista()
+        salvou = true
+        return true
+      } catch (error) {
+        const mensagem = error instanceof Error ? error.message : 'erro de rede'
+        setErro(`Não foi possível ${notaSelecionada ? 'atualizar' : 'criar'} a nota: ${mensagem}`)
+        setStatusSalvamento('')
+        return false
+      } finally {
+        if (!salvou) setStatusSalvamento((atual) => atual === 'Salvando...' ? '' : atual)
+        salvandoRef.current = null
       }
-    }
+    })()
 
+    salvandoRef.current = operacao
+    return operacao
   }, [conteudo, notaSelecionada, salaId, sessao, tipoConteudo, titulo])
+
+  async function sairDoEditor() {
+    if (temporizadorSalvamentoRef.current !== null) {
+      window.clearTimeout(temporizadorSalvamentoRef.current)
+      temporizadorSalvamentoRef.current = null
+    }
+    if (salvandoRef.current) {
+      const okAnterior = await salvandoRef.current
+      if (!okAnterior) return
+    }
+    const ok = await salvarNoSupabase()
+    if (ok) voltarParaLista()
+  }
 
   useEffect(() => {
     if (!paginaEditor || !titulo.trim() || (!conteudo.trim() && !notaSelecionada)) {
@@ -315,17 +340,24 @@ function App() {
     }
 
     const temporizador = window.setTimeout(() => {
-      void salvarNoSupabase(false)
+      temporizadorSalvamentoRef.current = null
+      void salvarNoSupabase()
     }, 1000)
+    temporizadorSalvamentoRef.current = temporizador
 
-    return () => window.clearTimeout(temporizador)
+    return () => {
+      window.clearTimeout(temporizador)
+      if (temporizadorSalvamentoRef.current === temporizador) {
+        temporizadorSalvamentoRef.current = null
+      }
+    }
   }, [conteudo, notaSelecionada, paginaEditor, salvarNoSupabase, tipoConteudo, titulo])
 
   if (verificandoSessao) return <main className="flex min-h-screen items-center justify-center bg-[#1d1d1b] text-[#c8bda9]">Verificando sessão...</main>
   if (!sessao) return <TelaAutenticacao />
   if (paginaPerfil && amigoSelecionado && sessao) return <TelaChat roomId={amigoSelecionado.room_id} usuarioId={sessao.user.id} amigoEmail={amigoSelecionado.email} aoVoltar={() => setAmigoSelecionado(null)} />
   if (paginaPerfil) return <TelaPerfil aoVoltar={voltarDoPerfil} aoSair={() => void sair()} convites={convites} carregandoConvites={carregandoConvites} aoResponderConvite={responderConvite} solicitacoesAmizade={solicitacoesAmizade} amigos={amigos} aoEnviarSolicitacao={enviarSolicitacao} aoResponderSolicitacao={responderSolicitacao} aoAbrirChat={setAmigoSelecionado} />
-  if (paginaEditor) return <><TelaEditor titulo={titulo} conteudo={conteudo} tipoConteudo={tipoConteudo} statusSalvamento={statusSalvamento} erro={erro} menuFerramentas={menuFerramentas} aoMudarTitulo={setTitulo} aoMudarConteudo={setConteudo} aoVoltar={voltarParaLista} aoAlternarFerramentas={() => setMenuFerramentas((aberto) => !aberto)} aoFecharFerramentas={() => setMenuFerramentas(false)} aoAbrirClima={abrirClima} />{(paginaClima || consultaClima) && <TelaClima key={`${notaSelecionada ?? 'rascunho'}-${paginaClima ? 'aberto' : 'fechado'}`} consultaInicial={consultaClima} formularioAberto={paginaClima} aoSalvarConsulta={(consulta) => { setConsultaClima(consulta); localStorage.setItem(notaSelecionada ? chaveClimaNota(notaSelecionada) : CHAVE_CLIMA_RASCUNHO, JSON.stringify(consulta)) }} aoRemoverConsulta={removerConsultaClima} aoVoltar={voltarDoClima} />}</>
+  if (paginaEditor) return <><TelaEditor titulo={titulo} conteudo={conteudo} tipoConteudo={tipoConteudo} statusSalvamento={statusSalvamento} erro={erro} menuFerramentas={menuFerramentas} aoMudarTitulo={setTitulo} aoMudarConteudo={setConteudo} aoVoltar={() => void sairDoEditor()} aoAlternarFerramentas={() => setMenuFerramentas((aberto) => !aberto)} aoFecharFerramentas={() => setMenuFerramentas(false)} aoAbrirClima={abrirClima} />{(paginaClima || consultaClima) && <TelaClima key={`${notaSelecionada ?? 'rascunho'}-${paginaClima ? 'aberto' : 'fechado'}`} consultaInicial={consultaClima} formularioAberto={paginaClima} aoSalvarConsulta={(consulta) => { setConsultaClima(consulta); localStorage.setItem(notaSelecionada ? chaveClimaNota(notaSelecionada) : CHAVE_CLIMA_RASCUNHO, JSON.stringify(consulta)) }} aoRemoverConsulta={removerConsultaClima} aoVoltar={voltarDoClima} />}</>
   return <TelaNotas notas={notas} busca={busca} carregando={carregando} erro={erro} aoMudarBusca={setBusca} aoAbrirNota={abrirNota} aoAbrirEditor={abrirEditor} aoAbrirPerfil={abrirPerfil} aoExcluirNota={excluirNota} aoCompartilharNota={compartilharNota} />
 }
 
