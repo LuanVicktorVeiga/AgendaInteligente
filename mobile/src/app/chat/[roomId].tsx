@@ -45,7 +45,7 @@ export default function ChatScreen() {
           .order('created_at', { ascending: false })
           .limit(100)
         if (!ativo || revisaoAtual !== revisao) return
-        if (error) throw error
+        if (error) throw new Error(error.message)
         mesclar(data)
         setStatus('Conectado')
       } catch (error) {

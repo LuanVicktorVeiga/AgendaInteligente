@@ -25,7 +25,7 @@ export default function InicioScreen() {
     setErro(null)
     try {
       const { data, error } = await supabase.rpc('listar_amigos')
-      if (error) throw error
+      if (error) throw new Error(error.message)
       setAmigos(data)
     } catch (error) {
       setErro(error instanceof Error ? error.message : 'Não foi possível carregar as conversas.')

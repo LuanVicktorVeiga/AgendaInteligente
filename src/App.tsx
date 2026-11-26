@@ -78,12 +78,16 @@ function App() {
         setSalaId(null)
         return
       }
-      const { data, error } = await supabase.rpc('obter_sala_pessoal')
-      if (error) {
-        setErro(`Não foi possível preparar a sala de notas: ${error.message}`)
-        return
+      try {
+        const { data, error } = await supabase.rpc('obter_sala_pessoal')
+        if (error) {
+          setErro(`Não foi possível preparar a sala de notas: ${error.message}`)
+          return
+        }
+        setSalaId(data)
+      } catch (error) {
+        setErro(`Não foi possível preparar a sala de notas: ${error instanceof Error ? error.message : 'erro de rede'}`)
       }
-      setSalaId(data)
     }
     void prepararSala()
   }, [sessao])
@@ -100,17 +104,22 @@ function App() {
         setCarregando(false)
         return
       }
-      const { data: salas, error: salasError } = await supabase.from('rooms').select('id')
-      if (salasError) {
-        setErro(`Não foi possível carregar as salas: ${salasError.message}`)
+      setCarregando(true)
+      try {
+        const { data: salas, error: salasError } = await supabase.from('rooms').select('id')
+        if (salasError) {
+          setErro(`Não foi possível carregar as salas: ${salasError.message}`)
+          return
+        }
+        const idsDasSalas = salas.map((sala) => sala.id)
+        const { data, error } = await supabase.from('notas').select('id, titulo, conteudo, tipo, room_id, atualizado_em').in('room_id', idsDasSalas).order('atualizado_em', { ascending: false })
+        if (error) setErro(`Não foi possível carregar as notas: ${error.message}`)
+        else setNotas(data.map((nota) => converterNota(nota, salaId)))
+      } catch (error) {
+        setErro(`Não foi possível carregar as notas: ${error instanceof Error ? error.message : 'erro de rede'}`)
+      } finally {
         setCarregando(false)
-        return
       }
-      const idsDasSalas = salas.map((sala) => sala.id)
-      const { data, error } = await supabase.from('notas').select('id, titulo, conteudo, tipo, room_id, atualizado_em').in('room_id', idsDasSalas).order('atualizado_em', { ascending: false })
-      if (error) setErro(`Não foi possível carregar as notas: ${error.message}`)
-      else setNotas(data.map((nota) => converterNota(nota, salaId)))
-      setCarregando(false)
     }
     void carregarNotas()
   }, [salaId, sessao, versaoSalas])
@@ -118,26 +127,41 @@ function App() {
   async function carregarConvites() {
     if (!supabase || !sessao) return
     setCarregandoConvites(true)
-    const { data, error } = await supabase.from('note_invitations').select('id, note_id, status, created_at, notas(titulo)').eq('status', 'pending').eq('recipient_id', sessao.user.id).order('created_at', { ascending: false })
-    if (error) setErro(`Não foi possível carregar os convites: ${error.message}`)
-    else setConvites(data.map((convite) => ({ ...convite, nota: Array.isArray(convite.notas) ? convite.notas[0] : convite.notas })))
-    setCarregandoConvites(false)
+    try {
+      const { data, error } = await supabase.from('note_invitations').select('id, note_id, status, created_at, notas(titulo)').eq('status', 'pending').eq('recipient_id', sessao.user.id).order('created_at', { ascending: false })
+      if (error) setErro(`Não foi possível carregar os convites: ${error.message}`)
+      else setConvites(data.map((convite) => ({ ...convite, nota: Array.isArray(convite.notas) ? convite.notas[0] : convite.notas })))
+    } catch (error) {
+      setErro(`Não foi possível carregar os convites: ${error instanceof Error ? error.message : 'erro de rede'}`)
+    } finally {
+      setCarregandoConvites(false)
+    }
   }
 
   async function carregarAmizades() {
     if (!supabase || !sessao) return
-    const [solicitacoes, lista] = await Promise.all([
-      supabase.rpc('listar_solicitacoes_amizade'),
-      supabase.rpc('listar_amigos'),
-    ])
-    if (solicitacoes.error) setErro(`Não foi possível carregar solicitações de amizade: ${solicitacoes.error.message}`)
-    else setSolicitacoesAmizade(solicitacoes.data)
-    if (lista.error) setErro(`Não foi possível carregar amigos: ${lista.error.message}`)
-    else setAmigos(lista.data)
+    try {
+      const [solicitacoes, lista] = await Promise.all([
+        supabase.rpc('listar_solicitacoes_amizade'),
+        supabase.rpc('listar_amigos'),
+      ])
+      if (solicitacoes.error) setErro(`Não foi possível carregar solicitações de amizade: ${solicitacoes.error.message}`)
+      else setSolicitacoesAmizade(solicitacoes.data)
+      if (lista.error) setErro(`Não foi possível carregar amigos: ${lista.error.message}`)
+      else setAmigos(lista.data)
+    } catch (error) {
+      setErro(`Não foi possível carregar amizades: ${error instanceof Error ? error.message : 'erro de rede'}`)
+    }
   }
 
   async function sair() {
-    if (supabase) await supabase.auth.signOut()
+    if (!supabase) return
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) setErro(`Não foi possível sair da conta: ${error.message}`)
+    } catch (error) {
+      setErro(`Não foi possível sair da conta: ${error instanceof Error ? error.message : 'erro de rede'}`)
+    }
   }
 
   async function excluirNota(id: string) {
@@ -146,14 +170,16 @@ function App() {
       return
     }
 
-    const { error } = await supabase.from('notas').delete().eq('id', id)
-
-    if (error) {
-      setErro(`Não foi possível excluir a nota: ${error.message}`)
-      return
+    try {
+      const { error } = await supabase.from('notas').delete().eq('id', id)
+      if (error) {
+        setErro(`Não foi possível excluir a nota: ${error.message}`)
+        return
+      }
+      setNotas((atuais) => atuais.filter((nota) => nota.id !== id))
+    } catch (error) {
+      setErro(`Não foi possível excluir a nota: ${error instanceof Error ? error.message : 'erro de rede'}`)
     }
-
-    setNotas((atuais) => atuais.filter((nota) => nota.id !== id))
   }
 
   async function compartilharNota(id: string, email: string) {
@@ -161,12 +187,18 @@ function App() {
       setErro('Supabase não configurado. Verifique VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.')
       throw new Error('Supabase não configurado.')
     }
-    const { error } = await supabase.rpc('compartilhar_nota', { p_nota_id: id, p_email: email })
-    if (error) {
-      setErro(`Não foi possível compartilhar a nota: ${error.message}`)
-      throw error
+    try {
+      const { error } = await supabase.rpc('compartilhar_nota', { p_nota_id: id, p_email: email })
+      if (error) {
+        setErro(`Não foi possível compartilhar a nota: ${error.message}`)
+        throw new Error(error.message)
+      }
+      setErro(null)
+    } catch (error) {
+      const mensagem = error instanceof Error ? error.message : 'erro de rede'
+      setErro(`Não foi possível compartilhar a nota: ${mensagem}`)
+      throw error instanceof Error ? error : new Error(mensagem)
     }
-    setErro(null)
   }
 
   function voltarParaLista() {
@@ -193,34 +225,47 @@ function App() {
 
   async function responderConvite(id: string, aceitar: boolean) {
     if (!supabase) return
-    const { error } = await supabase.rpc(aceitar ? 'aceitar_convite' : 'recusar_convite', { p_convite_id: id })
-    if (error) {
-      setErro(`Não foi possível responder ao convite: ${error.message}`)
-      return
+    try {
+      const { error } = await supabase.rpc(aceitar ? 'aceitar_convite' : 'recusar_convite', { p_convite_id: id })
+      if (error) {
+        setErro(`Não foi possível responder ao convite: ${error.message}`)
+        return
+      }
+      setConvites((atuais) => atuais.filter((convite) => convite.id !== id))
+      if (aceitar) setVersaoSalas((versao) => versao + 1)
+    } catch (error) {
+      setErro(`Não foi possível responder ao convite: ${error instanceof Error ? error.message : 'erro de rede'}`)
     }
-
-    setConvites((atuais) => atuais.filter((convite) => convite.id !== id))
-    if (aceitar) setVersaoSalas((versao) => versao + 1)
   }
 
   async function enviarSolicitacao(email: string) {
     if (!supabase) return
-    const { error } = await supabase.rpc('enviar_solicitacao_amizade', { p_email: email })
-    if (error) {
-      setErro(`Não foi possível enviar a solicitação: ${error.message}`)
-      throw error
+    try {
+      const { error } = await supabase.rpc('enviar_solicitacao_amizade', { p_email: email })
+      if (error) {
+        setErro(`Não foi possível enviar a solicitação: ${error.message}`)
+        throw new Error(error.message)
+      }
+      setErro(null)
+    } catch (error) {
+      const mensagem = error instanceof Error ? error.message : 'erro de rede'
+      setErro(`Não foi possível enviar a solicitação: ${mensagem}`)
+      throw error instanceof Error ? error : new Error(mensagem)
     }
-    setErro(null)
   }
 
   async function responderSolicitacao(id: string, aceitar: boolean) {
     if (!supabase) return
-    const { error } = await supabase.rpc(aceitar ? 'aceitar_solicitacao_amizade' : 'recusar_solicitacao_amizade', { p_request_id: id })
-    if (error) {
-      setErro(`Não foi possível responder à solicitação: ${error.message}`)
-      return
+    try {
+      const { error } = await supabase.rpc(aceitar ? 'aceitar_solicitacao_amizade' : 'recusar_solicitacao_amizade', { p_request_id: id })
+      if (error) {
+        setErro(`Não foi possível responder à solicitação: ${error.message}`)
+        return
+      }
+      await carregarAmizades()
+    } catch (error) {
+      setErro(`Não foi possível responder à solicitação: ${error instanceof Error ? error.message : 'erro de rede'}`)
     }
-    await carregarAmizades()
   }
 
   function abrirClima() {
@@ -356,7 +401,7 @@ function App() {
   if (verificandoSessao) return <main className="flex min-h-screen items-center justify-center bg-[#1d1d1b] text-[#c8bda9]">Verificando sessão...</main>
   if (!sessao) return <TelaAutenticacao />
   if (paginaPerfil && amigoSelecionado && sessao) return <TelaChat roomId={amigoSelecionado.room_id} usuarioId={sessao.user.id} amigoEmail={amigoSelecionado.email} aoVoltar={() => setAmigoSelecionado(null)} />
-  if (paginaPerfil) return <TelaPerfil aoVoltar={voltarDoPerfil} aoSair={() => void sair()} convites={convites} carregandoConvites={carregandoConvites} aoResponderConvite={responderConvite} solicitacoesAmizade={solicitacoesAmizade} amigos={amigos} aoEnviarSolicitacao={enviarSolicitacao} aoResponderSolicitacao={responderSolicitacao} aoAbrirChat={setAmigoSelecionado} />
+  if (paginaPerfil) return <TelaPerfil aoVoltar={voltarDoPerfil} aoSair={() => void sair()} erro={erro} convites={convites} carregandoConvites={carregandoConvites} aoResponderConvite={responderConvite} solicitacoesAmizade={solicitacoesAmizade} amigos={amigos} aoEnviarSolicitacao={enviarSolicitacao} aoResponderSolicitacao={responderSolicitacao} aoAbrirChat={setAmigoSelecionado} />
   if (paginaEditor) return <><TelaEditor titulo={titulo} conteudo={conteudo} tipoConteudo={tipoConteudo} statusSalvamento={statusSalvamento} erro={erro} menuFerramentas={menuFerramentas} aoMudarTitulo={setTitulo} aoMudarConteudo={setConteudo} aoVoltar={() => void sairDoEditor()} aoAlternarFerramentas={() => setMenuFerramentas((aberto) => !aberto)} aoFecharFerramentas={() => setMenuFerramentas(false)} aoAbrirClima={abrirClima} />{(paginaClima || consultaClima) && <TelaClima key={`${notaSelecionada ?? 'rascunho'}-${paginaClima ? 'aberto' : 'fechado'}`} consultaInicial={consultaClima} formularioAberto={paginaClima} aoSalvarConsulta={(consulta) => { setConsultaClima(consulta); localStorage.setItem(notaSelecionada ? chaveClimaNota(notaSelecionada) : CHAVE_CLIMA_RASCUNHO, JSON.stringify(consulta)) }} aoRemoverConsulta={removerConsultaClima} aoVoltar={voltarDoClima} />}</>
   return <TelaNotas notas={notas} busca={busca} carregando={carregando} erro={erro} aoMudarBusca={setBusca} aoAbrirNota={abrirNota} aoAbrirEditor={abrirEditor} aoAbrirPerfil={abrirPerfil} aoExcluirNota={excluirNota} aoCompartilharNota={compartilharNota} />
 }

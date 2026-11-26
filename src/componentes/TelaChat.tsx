@@ -82,7 +82,7 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
         .insert({ room_id: roomId, author_id: usuarioId, body: corpo })
         .select('id')
         .single()
-      if (error) throw error
+      if (error) throw new Error(error.message)
 
       setTexto('')
       const { data: resultadoPush, error: erroPush } = await supabase.functions.invoke('notificar', {
