@@ -31,8 +31,14 @@ function carregarConsultaClima(chave: string): PrevisaoClima | null {
   }
 }
 
+function rpcAusente(erro: { code?: string; message?: string } | null | undefined) {
+  if (!erro) return false
+  return erro.code === 'PGRST202' || /PGRST202|not find|does not exist/i.test(erro.message ?? '')
+}
+
 function App() {
   const [sessao, setSessao] = useState<Session | null>(null)
+  const [concessaoAtiva, setConcessaoAtiva] = useState(false)
   const [verificandoSessao, setVerificandoSessao] = useState(() => Boolean(supabase))
   const [notas, setNotas] = useState<Nota[]>([])
   const [salaId, setSalaId] = useState<string | null>(null)
@@ -58,6 +64,44 @@ function App() {
   const ultimaVersaoSalva = useRef('')
   const temporizadorSalvamentoRef = useRef<number | null>(null)
   const salvandoRef = useRef<Promise<boolean> | null>(null)
+  const concessaoIdRef = useRef<string | null>(null)
+  const ultimaAtividadeRef = useRef(0)
+  const ultimoTouchRef = useRef(0)
+
+  const encerrarConcessao = useCallback(async (revogarNoServidor: boolean) => {
+    const cliente = supabase
+    const concessaoId = concessaoIdRef.current
+    concessaoIdRef.current = null
+    setConcessaoAtiva(false)
+    setAmigoSelecionado(null)
+    setPaginaPerfil(false)
+    setPaginaEditor(false)
+    if (cliente && revogarNoServidor && concessaoId) {
+      try {
+        await cliente.rpc('end_session', { p_id: concessaoId })
+      } catch {
+      }
+    }
+    if (cliente) {
+      try {
+        await cliente.auth.signOut()
+      } catch {
+      }
+    }
+    setSessao(null)
+  }, [])
+
+  const registrarAtividade = useCallback(() => {
+    const agora = Date.now()
+    ultimaAtividadeRef.current = agora
+    const cliente = supabase
+    const concessaoId = concessaoIdRef.current
+    if (!cliente || !concessaoId || agora - ultimoTouchRef.current < 30_000) return
+    ultimoTouchRef.current = agora
+    void cliente.rpc('touch_session', { p_id: concessaoId, p_activity: new Date(agora).toISOString() }).then(({ data, error }) => {
+      if (!error && data === false) void encerrarConcessao(false)
+    })
+  }, [encerrarConcessao])
 
   useEffect(() => {
     if (!supabase) return
@@ -73,8 +117,80 @@ function App() {
   }, [])
 
   useEffect(() => {
+    const cliente = supabase
+    if (!sessao?.user.id || !cliente) {
+      concessaoIdRef.current = null
+      setConcessaoAtiva(false)
+      setAmigoSelecionado(null)
+      return
+    }
+
+    let ativo = true
+    ultimaAtividadeRef.current = Date.now()
+    ultimoTouchRef.current = Date.now()
+
+    async function iniciarConcessao() {
+      if (!cliente) return
+      try {
+        const { data, error } = await cliente.rpc('begin_session')
+        if (!ativo) return
+        if (error) {
+          if (rpcAusente(error)) {
+            concessaoIdRef.current = null
+            setConcessaoAtiva(true)
+            return
+          }
+          await encerrarConcessao(false)
+          return
+        }
+        concessaoIdRef.current = data
+        setConcessaoAtiva(true)
+      } catch {
+        if (ativo) await encerrarConcessao(false)
+      }
+    }
+
+    void iniciarConcessao()
+
+    const aoInteragir = () => registrarAtividade()
+    const aoAlterarVisibilidade = () => {
+      if (document.visibilityState === 'visible') registrarAtividade()
+    }
+    window.addEventListener('pointerdown', aoInteragir)
+    window.addEventListener('keydown', aoInteragir)
+    window.addEventListener('touchstart', aoInteragir)
+    document.addEventListener('visibilitychange', aoAlterarVisibilidade)
+
+    const intervalo = window.setInterval(() => {
+      const concessaoId = concessaoIdRef.current
+      if (!concessaoId) return
+      const agora = Date.now()
+      if (agora - ultimaAtividadeRef.current >= 120_000) {
+        void encerrarConcessao(true)
+        return
+      }
+      ultimoTouchRef.current = agora
+      void cliente.rpc('touch_session', {
+        p_id: concessaoId,
+        p_activity: new Date(ultimaAtividadeRef.current).toISOString(),
+      }).then(({ data, error }) => {
+        if (ativo && !error && data === false) void encerrarConcessao(false)
+      })
+    }, 30_000)
+
+    return () => {
+      ativo = false
+      window.clearInterval(intervalo)
+      window.removeEventListener('pointerdown', aoInteragir)
+      window.removeEventListener('keydown', aoInteragir)
+      window.removeEventListener('touchstart', aoInteragir)
+      document.removeEventListener('visibilitychange', aoAlterarVisibilidade)
+    }
+  }, [encerrarConcessao, registrarAtividade, sessao?.user.id])
+
+  useEffect(() => {
     async function prepararSala() {
-      if (!sessao || !supabase) {
+      if (!sessao || !concessaoAtiva || !supabase) {
         setSalaId(null)
         return
       }
@@ -90,11 +206,11 @@ function App() {
       }
     }
     void prepararSala()
-  }, [sessao])
+  }, [concessaoAtiva, sessao])
 
   useEffect(() => {
     async function carregarNotas() {
-      if (!sessao || !salaId) {
+      if (!sessao || !concessaoAtiva || !salaId) {
         setNotas([])
         if (!sessao) setCarregando(false)
         return
@@ -122,7 +238,7 @@ function App() {
       }
     }
     void carregarNotas()
-  }, [salaId, sessao, versaoSalas])
+  }, [concessaoAtiva, salaId, sessao, versaoSalas])
 
   async function carregarConvites() {
     if (!supabase || !sessao) return
@@ -155,13 +271,7 @@ function App() {
   }
 
   async function sair() {
-    if (!supabase) return
-    try {
-      const { error } = await supabase.auth.signOut()
-      if (error) setErro(`Não foi possível sair da conta: ${error.message}`)
-    } catch (error) {
-      setErro(`Não foi possível sair da conta: ${error instanceof Error ? error.message : 'erro de rede'}`)
-    }
+    await encerrarConcessao(true)
   }
 
   async function excluirNota(id: string) {
@@ -399,8 +509,8 @@ function App() {
   }, [conteudo, notaSelecionada, paginaEditor, salvarNoSupabase, tipoConteudo, titulo])
 
   if (verificandoSessao) return <main className="flex min-h-screen items-center justify-center bg-[#1d1d1b] text-[#c8bda9]">Verificando sessão...</main>
-  if (!sessao) return <TelaAutenticacao />
-  if (paginaPerfil && amigoSelecionado && sessao) return <TelaChat roomId={amigoSelecionado.room_id} usuarioId={sessao.user.id} amigoEmail={amigoSelecionado.email} aoVoltar={() => setAmigoSelecionado(null)} />
+  if (!sessao || !concessaoAtiva) return <TelaAutenticacao />
+  if (paginaPerfil && amigoSelecionado && sessao) return <TelaChat roomId={amigoSelecionado.room_id} usuarioId={sessao.user.id} amigoEmail={amigoSelecionado.email} aoVoltar={() => setAmigoSelecionado(null)} aoInteragir={registrarAtividade} />
   if (paginaPerfil) return <TelaPerfil aoVoltar={voltarDoPerfil} aoSair={() => void sair()} erro={erro} convites={convites} carregandoConvites={carregandoConvites} aoResponderConvite={responderConvite} solicitacoesAmizade={solicitacoesAmizade} amigos={amigos} aoEnviarSolicitacao={enviarSolicitacao} aoResponderSolicitacao={responderSolicitacao} aoAbrirChat={setAmigoSelecionado} />
   if (paginaEditor) return <><TelaEditor titulo={titulo} conteudo={conteudo} tipoConteudo={tipoConteudo} statusSalvamento={statusSalvamento} erro={erro} menuFerramentas={menuFerramentas} aoMudarTitulo={setTitulo} aoMudarConteudo={setConteudo} aoVoltar={() => void sairDoEditor()} aoAlternarFerramentas={() => setMenuFerramentas((aberto) => !aberto)} aoFecharFerramentas={() => setMenuFerramentas(false)} aoAbrirClima={abrirClima} />{(paginaClima || consultaClima) && <TelaClima key={`${notaSelecionada ?? 'rascunho'}-${paginaClima ? 'aberto' : 'fechado'}`} consultaInicial={consultaClima} formularioAberto={paginaClima} aoSalvarConsulta={(consulta) => { setConsultaClima(consulta); localStorage.setItem(notaSelecionada ? chaveClimaNota(notaSelecionada) : CHAVE_CLIMA_RASCUNHO, JSON.stringify(consulta)) }} aoRemoverConsulta={removerConsultaClima} aoVoltar={voltarDoClima} />}</>
   return <TelaNotas notas={notas} busca={busca} carregando={carregando} erro={erro} aoMudarBusca={setBusca} aoAbrirNota={abrirNota} aoAbrirEditor={abrirEditor} aoAbrirPerfil={abrirPerfil} aoExcluirNota={excluirNota} aoCompartilharNota={compartilharNota} />

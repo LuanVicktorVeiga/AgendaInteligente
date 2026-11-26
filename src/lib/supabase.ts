@@ -134,6 +134,22 @@ export type BancoDeDados = {
         Args: Record<string, never>
         Returns: Array<{ friend_id: string; email: string; room_id: string }>
       }
+      has_app_session: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
+      begin_session: {
+        Args: Record<string, never>
+        Returns: string
+      }
+      touch_session: {
+        Args: { p_id: string; p_activity: string }
+        Returns: boolean
+      }
+      end_session: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       tipo_conteudo: TipoConteudo

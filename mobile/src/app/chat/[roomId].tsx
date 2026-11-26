@@ -9,7 +9,7 @@ import { useSession } from '../../session/SessionProvider'
 
 export default function ChatScreen() {
   const { roomId, amigo } = useLocalSearchParams<{ roomId: string; amigo?: string }>()
-  const { session } = useSession()
+  const { session, touch } = useSession()
   const [mensagens, setMensagens] = useState<Mensagem[]>([])
   const [texto, setTexto] = useState('')
   const [status, setStatus] = useState('Conectando...')
@@ -93,6 +93,7 @@ export default function ChatScreen() {
   }, [mensagens])
 
   async function enviar() {
+    touch()
     const corpo = texto.trim()
     if (!supabase || !session?.user.id || !corpo || enviando) return
 
@@ -145,6 +146,7 @@ export default function ChatScreen() {
           data={mensagens}
           keyExtractor={(mensagem) => mensagem.id}
           keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={touch}
           renderItem={({ item }) => {
             const propria = item.author_id === session?.user.id
             return (
@@ -161,7 +163,7 @@ export default function ChatScreen() {
           <TextInput
             accessibilityLabel="Mensagem"
             value={texto}
-            onChangeText={setTexto}
+            onChangeText={(valor) => { touch(); setTexto(valor) }}
             onSubmitEditing={() => void enviar()}
             maxLength={1000}
             multiline
