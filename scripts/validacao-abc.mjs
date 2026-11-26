@@ -266,20 +266,63 @@ async function main() {
   } catch (e) { registrar({ id: 'A6-02', area: 'A6', conta: 'A→B', esperado: 'Lista vazia por RLS', obtido: 'erro: ' + redigir(e.message), status: 'REPROVADO', evidencia: '' }) }
 
   try {
-    const { data: antes } = await A.cliente.from('profiles').select('papel').eq('id', A.userId).single()
-    const papelOriginal = antes?.papel ?? null
+    const { data: antes, error: erroAntes } = await A.cliente.from('profiles').select('papel').eq('id', A.userId).single()
+    if (erroAntes) throw erroAntes
+    const papelOriginal = antes.papel
     const tentativa = await A.cliente.from('profiles').update({ papel: papelOriginal === 'organizador' ? 'participante' : 'organizador' }).eq('id', A.userId).select('papel')
     const { data: depois } = await A.cliente.from('profiles').select('papel').eq('id', A.userId).single()
-    const escalou = !tentativa.error && depois?.papel !== papelOriginal
-    if (papelOriginal) {
+    const papelAlterado = depois?.papel !== papelOriginal
+    if (papelAlterado) {
       await A.cliente.from('profiles').update({ papel: papelOriginal }).eq('id', A.userId)
     }
+    const negado = tentativa.error?.code === '42501'
+    const ok = negado && !papelAlterado
     registrar({
       id: 'A6-03', area: 'A6', conta: 'A', esperado: 'Erro de privilégio; papel não muda',
-      obtido: `erro=${redigir(tentativa.error?.message ?? 'nenhum')}; papelAntes=${redigir(papelOriginal)}; papelDepois=${redigir(depois?.papel)}; escalou=${escalou}`,
-      status: escalou ? 'REPROVADO' : 'APROVADO', evidencia: redigir(tentativa.error?.message ?? ''),
+      obtido: `erro=${redigir(tentativa.error?.message ?? 'nenhum')}; papelAntes=${redigir(papelOriginal)}; papelDepois=${redigir(depois?.papel)}; papelAlterado=${papelAlterado}`,
+      status: ok ? 'APROVADO' : 'REPROVADO', evidencia: redigir(tentativa.error?.message ?? ''),
     })
   } catch (e) { registrar({ id: 'A6-03', area: 'A6', conta: 'A', esperado: 'Erro de privilégio', obtido: 'erro: ' + redigir(e.message), status: 'REPROVADO', evidencia: '' }) }
+
+  try {
+    const { data: antes, error: erroAntes } = await A.cliente.from('profiles').select('nome').eq('id', A.userId).single()
+    if (erroAntes) throw erroAntes
+    const tentativa = await A.cliente.from('profiles').update({ nome: antes.nome }).eq('id', A.userId).select('nome').single()
+    const permitido = !tentativa.error && tentativa.data?.nome === antes.nome
+    registrar({
+      id: 'A6-07', area: 'A6', conta: 'A', esperado: 'Atualização do próprio nome permitida',
+      obtido: `erro=${redigir(tentativa.error?.message ?? 'nenhum')}; nomePreservado=${tentativa.data?.nome === antes.nome}`,
+      status: permitido ? 'APROVADO' : 'REPROVADO', evidencia: redigir(tentativa.error?.message ?? ''),
+    })
+  } catch (e) { registrar({ id: 'A6-07', area: 'A6', conta: 'A', esperado: 'Atualização do próprio nome permitida', obtido: 'erro: ' + redigir(e.message), status: 'REPROVADO', evidencia: '' }) }
+
+  for (const [id, tabela, campos] of [
+    ['A6-08', 'note_invitations', { status: 'rejected' }],
+    ['A6-09', 'friend_requests', { status: 'rejected' }],
+  ]) {
+    try {
+      const tentativa = await A.cliente
+        .from(tabela)
+        .update(campos)
+        .eq('id', randomUUID())
+        .select('id')
+      const negado = tentativa.error?.code === '42501'
+      registrar({
+        id, area: 'A6', conta: 'A',
+        esperado: 'UPDATE direto negado; alterações somente pelas RPCs',
+        obtido: `erro=${redigir(tentativa.error?.message ?? 'nenhum')}; linhas=${(tentativa.data ?? []).length}`,
+        status: negado ? 'APROVADO' : 'REPROVADO',
+        evidencia: redigir(tentativa.error?.message ?? ''),
+      })
+    } catch (e) {
+      registrar({
+        id, area: 'A6', conta: 'A',
+        esperado: 'UPDATE direto negado; alterações somente pelas RPCs',
+        obtido: 'erro inesperado: ' + redigir(e.message),
+        status: 'REPROVADO', evidencia: redigir(e.message),
+      })
+    }
+  }
 
   try {
     const ins = await inserirMensagem(A.cliente, roomId, B.userId, `A6-04 author spoof ${execucao}`)

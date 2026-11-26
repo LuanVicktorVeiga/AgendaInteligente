@@ -1,6 +1,6 @@
 {
-  "execucao": "run-2026-11-26T21-00-07-751Z-3f809a94",
-  "geradoEm": "2026-11-26T21:00:11.343Z",
+  "execucao": "run-2026-11-26T21-53-16-797Z-5cafe84d",
+  "geradoEm": "2026-11-26T21:53:28.376Z",
   "contas": [
     "A",
     "B",
@@ -17,9 +17,9 @@
       "area": "A5",
       "conta": "A→B",
       "esperado": "B vê sem atualizar manualmente",
-      "obtido": "evento realtime=true; histórico=true",
-      "status": "APROVADO",
-      "evidencia": "{\"eventosB\":1}"
+      "obtido": "evento realtime=false; histórico=true",
+      "status": "REPROVADO",
+      "evidencia": "{\"eventosB\":0}"
     },
     {
       "id": "A5-02",
