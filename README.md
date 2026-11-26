@@ -1,61 +1,51 @@
 # Agenda Inteligente
 
-Uma agenda digital multiplataforma para organizar notas, compromissos e informações úteis do dia a dia em um único lugar.
+O Agenda Inteligente é uma plataforma para organizar anotações e listas, compartilhar informações com outras pessoas e manter conversas em um só lugar. Nas notas, também é possível consultar a previsão do tempo para um local e uma data escolhidos.
 
-## Visão do projeto
+## Proposta
 
-O projeto será construído como um bloco de notas funcional e inteligente, com uma experiência consistente na web e em dispositivos móveis. A proposta é combinar organização pessoal, informações contextuais e recursos de produtividade em uma interface simples e prática.
+A aplicação reúne ferramentas do cotidiano em uma experiência simples: registrar ideias e tarefas, colaborar em notas compartilhadas, conversar com colaboradores e consultar o clima sem sair da nota.
 
-## Principais funcionalidades
+## Funcionalidades
 
-- **Bloco de notas:** criação, edição e organização de notas.
-- **Notificações personalizadas:** lembretes configuráveis para compromissos e tarefas.
-- **Calendários:** visualização e gerenciamento de eventos e compromissos.
-- **Análise de clima:** consulta e apresentação de informações meteorológicas relevantes.
-- **Relógio integrado:** exibição do horário atual e recursos relacionados à rotina.
-- **Experiência multiplataforma:** funcionamento na web e em dispositivos móveis.
+### Notas e listas
+
+- Criar, editar e excluir notas de texto e listas de tarefas.
+- Marcar itens da lista como concluídos, editar sua descrição, reordená-los e removê-los.
+- Pesquisar notas, fixar as mais importantes e alternar entre visualização em grade ou lista.
+- Salvar as notas na conta do usuário.
+
+### Notas compartilhadas
+
+- Compartilhar uma nota com uma pessoa cadastrada pelo endereço de e-mail.
+- Consultar e responder a convites recebidos.
+- Acessar notas compartilhadas na lista de notas.
+
+### Chat
+
+- Enviar e responder a solicitações de amizade.
+- Conversar com amigos em salas individuais.
+- Receber mensagens em tempo real e consultar o histórico da conversa.
+
+### Consulta de clima nas notas
+
+- Abrir a consulta de clima pelo editor da nota.
+- Informar local, data e horário da consulta.
+- Ver a previsão em um quadro flutuante, com local, data, horário, temperaturas máxima e mínima e um ícone para a condição do tempo.
+- Associar a consulta à nota aberta.
+- Consultar geolocalização e previsão usando os serviços da Open-Meteo.
 
 ## Tecnologias
 
-- **React:** construção da interface e dos componentes da aplicação.
-- **TypeScript:** desenvolvimento com tipagem estática e maior segurança no código.
-- **Tailwind CSS:** estilização responsiva e consistente.
-- **Supabase:** backend, banco de dados, autenticação e recursos em tempo real.
+### Aplicação web
 
-## Objetivos
+- **React** e **TypeScript** para a interface.
+- **Vite** para desenvolvimento e build.
+- **Tailwind CSS** para estilos e layout responsivo.
+- **Supabase** para autenticação, banco de dados PostgreSQL, políticas de acesso, funções RPC e comunicação em tempo real.
+- **Open-Meteo** para geocodificação e dados de previsão do tempo.
 
-1. Criar uma agenda fácil de usar e acessível em diferentes dispositivos.
-2. Centralizar notas, eventos, lembretes e informações do cotidiano.
-3. Oferecer uma base técnica preparada para evolução contínua.
-4. Manter uma interface responsiva, clara e agradável.
+### Cliente móvel
 
-## Status
+O repositório também contém um cliente móvel desenvolvido com **Expo**, **React Native** e **Expo Router**, integrado ao Supabase. (proposta não concluida 100%)
 
-A base do projeto foi inicializada com React, Vite, TypeScript, Tailwind CSS e Supabase. As funcionalidades da agenda ainda não foram implementadas.
-
-## Desenvolvimento
-
-Instale as dependências:
-
-```bash
-npm install
-```
-
-Inicie o servidor local:
-
-```bash
-npm run dev
-```
-
-Para configurar o Supabase, copie `.env.example` para `.env.local` e preencha as variáveis do projeto:
-
-```env
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
-```
-
-## Próximos passos
-
-- Definir o modelo de dados para notas, eventos e notificações.
-- Construir a interface responsiva para web e dispositivos móveis.
-- Implementar os recursos de clima e relógio integrado.
