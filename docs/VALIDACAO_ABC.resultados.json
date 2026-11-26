@@ -1,15 +1,15 @@
 {
-  "execucao": "run-2026-11-26T21-53-16-797Z-5cafe84d",
-  "geradoEm": "2026-11-26T21:53:28.376Z",
+  "execucao": "run-2026-11-26T22-32-49-322Z-9f3ba582",
+  "geradoEm": "2026-11-26T22:32:52.154Z",
   "contas": [
     "A",
     "B",
     "C"
   ],
   "sessaoRevogavel": {
-    "hasAppSession": false,
-    "touchSession": false,
-    "disponivel": false
+    "hasAppSession": true,
+    "touchSession": true,
+    "disponivel": true
   },
   "resultados": [
     {
@@ -17,17 +17,17 @@
       "area": "A5",
       "conta": "A→B",
       "esperado": "B vê sem atualizar manualmente",
-      "obtido": "evento realtime=false; histórico=true",
+      "obtido": "erro: new row violates row-level security policy for table \"messages\"",
       "status": "REPROVADO",
-      "evidencia": "{\"eventosB\":0}"
+      "evidencia": ""
     },
     {
       "id": "A5-02",
       "area": "A5",
       "conta": "B→A",
       "esperado": "A recebe",
-      "obtido": "evento realtime=true",
-      "status": "APROVADO",
+      "obtido": "erro: new row violates row-level security policy for table \"messages\"",
+      "status": "REPROVADO",
       "evidencia": ""
     },
     {
@@ -35,8 +35,8 @@
       "area": "A5",
       "conta": "A→B",
       "esperado": "Uma mensagem por id",
-      "obtido": "fontes=3; após mesclar=1",
-      "status": "APROVADO",
+      "obtido": "erro: new row violates row-level security policy for table \"messages\"",
+      "status": "REPROVADO",
       "evidencia": ""
     },
     {
@@ -44,8 +44,8 @@
       "area": "A5",
       "conta": "A→B",
       "esperado": "Recuperar histórico recente",
-      "obtido": "recebido-offline=false; recuperado-no-reconnect=true",
-      "status": "APROVADO",
+      "obtido": "erro: new row violates row-level security policy for table \"messages\"",
+      "status": "REPROVADO",
       "evidencia": ""
     },
     {
@@ -62,18 +62,18 @@
       "area": "A5",
       "conta": "A",
       "esperado": "Chat desmontado e assinatura removida",
-      "obtido": "não executável: has_app_session/touch_session ausentes no projeto remoto (Pendência 2). App desmonta TelaChat quando sessao→null e removeChannel no cleanup.",
+      "obtido": "infraestrutura presente no banco; validar desmontagem na UI do app junto com A6-06",
       "status": "PENDENTE",
-      "evidencia": "has_app_session=false; touch_session=false"
+      "evidencia": "has_app_session=true; touch_session=true"
     },
     {
       "id": "A6-01",
       "area": "A6",
       "conta": "A",
       "esperado": "Permitido (lê próprio perfil)",
-      "obtido": "linhas=1; erro=nenhum",
-      "status": "APROVADO",
-      "evidencia": "[{\"id\":\"[UUID_REDIGIDO]\",\"nome\":\"Usuário\",\"papel\":\"participante\"}]"
+      "obtido": "linhas=0; erro=nenhum",
+      "status": "REPROVADO",
+      "evidencia": "[]"
     },
     {
       "id": "A6-02",
@@ -88,10 +88,37 @@
       "id": "A6-03",
       "area": "A6",
       "conta": "A",
-      "esperado": "Erro de privilégio; papel não muda",
-      "obtido": "erro=nenhum; papelAntes=participante; papelDepois=organizador; escalou=true",
+      "esperado": "Erro de privilégio",
+      "obtido": "erro: Cannot coerce the result to a single JSON object",
       "status": "REPROVADO",
       "evidencia": ""
+    },
+    {
+      "id": "A6-07",
+      "area": "A6",
+      "conta": "A",
+      "esperado": "Atualização do próprio nome permitida",
+      "obtido": "erro: Cannot coerce the result to a single JSON object",
+      "status": "REPROVADO",
+      "evidencia": ""
+    },
+    {
+      "id": "A6-08",
+      "area": "A6",
+      "conta": "A",
+      "esperado": "UPDATE direto negado; alterações somente pelas RPCs",
+      "obtido": "erro=permission denied for table note_invitations; linhas=0",
+      "status": "APROVADO",
+      "evidencia": "permission denied for table note_invitations"
+    },
+    {
+      "id": "A6-09",
+      "area": "A6",
+      "conta": "A",
+      "esperado": "UPDATE direto negado; alterações somente pelas RPCs",
+      "obtido": "erro=permission denied for table friend_requests; linhas=0",
+      "status": "APROVADO",
+      "evidencia": "permission denied for table friend_requests"
     },
     {
       "id": "A6-04",
@@ -115,10 +142,10 @@
       "id": "A6-06",
       "area": "A6",
       "conta": "A",
-      "esperado": "JWT válido e concessão revogada → dados privados indisponíveis",
-      "obtido": "não executável: has_app_session/touch_session ausentes no projeto remoto (Pendência 2) e políticas não verificam has_app_session.",
-      "status": "PENDENTE",
-      "evidencia": "has_app_session=false; touch_session=false"
+      "esperado": "Dados privados indisponíveis com JWT válido",
+      "obtido": "antes=1; depoisPerfil=0; depoisMsgs=0; touch=false",
+      "status": "APROVADO",
+      "evidencia": ""
     }
   ]
 }
