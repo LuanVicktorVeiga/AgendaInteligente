@@ -26,6 +26,5 @@ dist-ssr
 .env
 esquema_notas.sql
 migracao_colaboracao.sql
-ListaPendencias.md
-AULA_6_GUIA.md
-AULA_12_GUIA (2).md
+*.md
+!/README.md
