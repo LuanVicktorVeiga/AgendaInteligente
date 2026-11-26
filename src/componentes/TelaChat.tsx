@@ -27,10 +27,16 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
         return
       }
       setStatus('Recuperando mensagens...')
-      const { data, error } = await cliente.from('messages').select('id, author_id, body, created_at').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
-      if (!ativo || revisaoAtual !== revisao) return
-      if (error) setStatus(`Falha: ${error.message}`)
-      else { mesclar(data); setStatus('Conectado') }
+      try {
+        const { data, error } = await cliente.from('messages').select('id, author_id, body, created_at').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
+        if (!ativo || revisaoAtual !== revisao) return
+        if (error) setStatus(`Falha ao recuperar mensagens: ${error.message}`)
+        else { mesclar(data); setStatus('Conectado') }
+      } catch (error) {
+        if (ativo && revisaoAtual === revisao) {
+          setStatus(`Falha ao recuperar mensagens: ${error instanceof Error ? error.message : 'erro de rede'}`)
+        }
+      }
     }
     void recuperar()
     if (!cliente) return () => { ativo = false }
@@ -70,10 +76,31 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
     const corpo = texto.trim()
     if (!supabase || !corpo || enviando) return
     setEnviando(true)
-    const { error } = await supabase.from('messages').insert({ room_id: roomId, author_id: usuarioId, body: corpo })
-    if (error) setStatus(`Falha ao enviar: ${error.message}`)
-    else setTexto('')
-    setEnviando(false)
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({ room_id: roomId, author_id: usuarioId, body: corpo })
+        .select('id')
+        .single()
+      if (error) throw error
+
+      setTexto('')
+      const { data: resultadoPush, error: erroPush } = await supabase.functions.invoke('notificar', {
+        body: { messageId: data.id },
+      })
+      if (erroPush) setStatus(`Mensagem salva; notificação não enviada: ${erroPush.message}`)
+      else if (contarFalhasPush(resultadoPush) > 0) setStatus('Mensagem salva; alguns dispositivos não receberam a notificação.')
+      else setStatus('Mensagem salva; notificação solicitada.')
+    } catch (error) {
+      setStatus(`Falha ao enviar: ${error instanceof Error ? error.message : 'erro de rede'}`)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  function contarFalhasPush(resultado: unknown) {
+    if (typeof resultado !== 'object' || resultado === null || !('failed' in resultado)) return 0
+    return typeof resultado.failed === 'number' ? resultado.failed : 0
   }
 
   return <section className="fixed inset-0 z-30 flex flex-col bg-[#1d1d1b] text-[#eee9df]">
