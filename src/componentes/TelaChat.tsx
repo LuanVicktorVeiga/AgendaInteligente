@@ -27,16 +27,10 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
         return
       }
       setStatus('Recuperando mensagens...')
-      try {
-        const { data, error } = await cliente.from('messages').select('id, author_id, body, created_at').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
-        if (!ativo || revisaoAtual !== revisao) return
-        if (error) setStatus(`Falha ao recuperar mensagens: ${error.message}`)
-        else { mesclar(data); setStatus('Conectado') }
-      } catch (error) {
-        if (ativo && revisaoAtual === revisao) {
-          setStatus(`Falha ao recuperar mensagens: ${error instanceof Error ? error.message : 'erro de rede'}`)
-        }
-      }
+      const { data, error } = await cliente.from('messages').select('id, author_id, body, created_at').eq('room_id', roomId).order('created_at', { ascending: false }).limit(100)
+      if (!ativo || revisaoAtual !== revisao) return
+      if (error) setStatus(`Falha: ${error.message}`)
+      else { mesclar(data); setStatus('Conectado') }
     }
     void recuperar()
     if (!cliente) return () => { ativo = false }
@@ -74,24 +68,12 @@ export function TelaChat({ roomId, usuarioId, amigoEmail, aoVoltar }: Props) {
   async function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const corpo = texto.trim()
-    if (!corpo || enviando) return
-    if (!supabase) {
-      setStatus('Falha ao enviar: Supabase não está configurado.')
-      return
-    }
+    if (!supabase || !corpo || enviando) return
     setEnviando(true)
-    try {
-      const { error } = await supabase.from('messages').insert({ room_id: roomId, author_id: usuarioId, body: corpo })
-      if (error) setStatus(`Falha ao enviar: ${error.message}`)
-      else {
-        setTexto('')
-        setStatus('Mensagem enviada')
-      }
-    } catch (error) {
-      setStatus(`Falha ao enviar: ${error instanceof Error ? error.message : 'erro de rede'}`)
-    } finally {
-      setEnviando(false)
-    }
+    const { error } = await supabase.from('messages').insert({ room_id: roomId, author_id: usuarioId, body: corpo })
+    if (error) setStatus(`Falha ao enviar: ${error.message}`)
+    else setTexto('')
+    setEnviando(false)
   }
 
   return <section className="fixed inset-0 z-30 flex flex-col bg-[#1d1d1b] text-[#eee9df]">
