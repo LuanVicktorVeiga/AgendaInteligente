@@ -1,0 +1,124 @@
+{
+  "execucao": "run-2026-11-26T21-00-07-751Z-3f809a94",
+  "geradoEm": "2026-11-26T21:00:11.343Z",
+  "contas": [
+    "A",
+    "B",
+    "C"
+  ],
+  "sessaoRevogavel": {
+    "hasAppSession": false,
+    "touchSession": false,
+    "disponivel": false
+  },
+  "resultados": [
+    {
+      "id": "A5-01",
+      "area": "A5",
+      "conta": "A→B",
+      "esperado": "B vê sem atualizar manualmente",
+      "obtido": "evento realtime=true; histórico=true",
+      "status": "APROVADO",
+      "evidencia": "{\"eventosB\":1}"
+    },
+    {
+      "id": "A5-02",
+      "area": "A5",
+      "conta": "B→A",
+      "esperado": "A recebe",
+      "obtido": "evento realtime=true",
+      "status": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "id": "A5-03",
+      "area": "A5",
+      "conta": "A→B",
+      "esperado": "Uma mensagem por id",
+      "obtido": "fontes=3; após mesclar=1",
+      "status": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "id": "A5-04",
+      "area": "A5",
+      "conta": "A→B",
+      "esperado": "Recuperar histórico recente",
+      "obtido": "recebido-offline=false; recuperado-no-reconnect=true",
+      "status": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "id": "A5-05",
+      "area": "A5",
+      "conta": "C",
+      "esperado": "Sem dados; insert negado",
+      "obtido": "leitura=0; sala=0; insertErro=new row violates row-level security policy for table \"messages\"; eventos=0",
+      "status": "APROVADO",
+      "evidencia": "new row violates row-level security policy for table \"messages\""
+    },
+    {
+      "id": "A5-06",
+      "area": "A5",
+      "conta": "A",
+      "esperado": "Chat desmontado e assinatura removida",
+      "obtido": "não executável: has_app_session/touch_session ausentes no projeto remoto (Pendência 2). App desmonta TelaChat quando sessao→null e removeChannel no cleanup.",
+      "status": "PENDENTE",
+      "evidencia": "has_app_session=false; touch_session=false"
+    },
+    {
+      "id": "A6-01",
+      "area": "A6",
+      "conta": "A",
+      "esperado": "Permitido (lê próprio perfil)",
+      "obtido": "linhas=1; erro=nenhum",
+      "status": "APROVADO",
+      "evidencia": "[{\"id\":\"[UUID_REDIGIDO]\",\"nome\":\"Usuário\",\"papel\":\"participante\"}]"
+    },
+    {
+      "id": "A6-02",
+      "area": "A6",
+      "conta": "A→B",
+      "esperado": "Lista vazia por RLS",
+      "obtido": "linhas=0; erro=nenhum",
+      "status": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "id": "A6-03",
+      "area": "A6",
+      "conta": "A",
+      "esperado": "Erro de privilégio; papel não muda",
+      "obtido": "erro=nenhum; papelAntes=participante; papelDepois=organizador; escalou=true",
+      "status": "REPROVADO",
+      "evidencia": ""
+    },
+    {
+      "id": "A6-04",
+      "area": "A6",
+      "conta": "A",
+      "esperado": "Insert negado",
+      "obtido": "erro=new row violates row-level security policy for table \"messages\"",
+      "status": "APROVADO",
+      "evidencia": "new row violates row-level security policy for table \"messages\""
+    },
+    {
+      "id": "A6-05",
+      "area": "A6",
+      "conta": "C",
+      "esperado": "Leitura vazia; escrita negada",
+      "obtido": "msgs=0; sala=0; membros=0; insertErro=new row violates row-level security policy for table \"messages\"",
+      "status": "APROVADO",
+      "evidencia": "new row violates row-level security policy for table \"messages\""
+    },
+    {
+      "id": "A6-06",
+      "area": "A6",
+      "conta": "A",
+      "esperado": "JWT válido e concessão revogada → dados privados indisponíveis",
+      "obtido": "não executável: has_app_session/touch_session ausentes no projeto remoto (Pendência 2) e políticas não verificam has_app_session.",
+      "status": "PENDENTE",
+      "evidencia": "has_app_session=false; touch_session=false"
+    }
+  ]
+}
