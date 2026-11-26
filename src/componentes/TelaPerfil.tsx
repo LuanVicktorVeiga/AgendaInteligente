@@ -22,12 +22,19 @@ type Props = {
 export function TelaPerfil({ aoVoltar, aoSair, convites, carregandoConvites, aoResponderConvite, solicitacoesAmizade, amigos, aoEnviarSolicitacao, aoResponderSolicitacao, aoAbrirChat }: Props) {
   const [email, setEmail] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [erroSolicitacao, setErroSolicitacao] = useState<string | null>(null)
   async function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setEnviando(true)
-    await aoEnviarSolicitacao(email.trim())
-    setEmail('')
-    setEnviando(false)
+    setErroSolicitacao(null)
+    try {
+      await aoEnviarSolicitacao(email.trim())
+      setEmail('')
+    } catch (error) {
+      setErroSolicitacao(error instanceof Error ? error.message : 'Não foi possível enviar a solicitação.')
+    } finally {
+      setEnviando(false)
+    }
   }
   return (
     <main className="min-h-screen bg-[#1d1d1b] text-[#eee9df]">
@@ -50,7 +57,8 @@ export function TelaPerfil({ aoVoltar, aoSair, convites, carregandoConvites, aoR
           </div>
           <div className="mt-8 border-t border-[#3b3a36] pt-6">
             <h3 className="font-semibold">Mensagens</h3>
-            <form onSubmit={enviar} className="mt-4 flex gap-2"><input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="E-mail do amigo" className="min-w-0 flex-1 rounded-lg border border-[#4a4842] bg-[#1d1d1b] px-3 py-2 text-sm outline-none" /><button type="submit" disabled={enviando} className="rounded-lg bg-[#c8bda9] px-3 py-2 text-sm font-semibold text-[#292825]">Adicionar</button></form>
+            <form onSubmit={enviar} className="mt-4 flex gap-2"><input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="E-mail do amigo" className="min-w-0 flex-1 rounded-lg border border-[#4a4842] bg-[#1d1d1b] px-3 py-2 text-sm outline-none" /><button type="submit" disabled={enviando} className="rounded-lg bg-[#c8bda9] px-3 py-2 text-sm font-semibold text-[#292825] disabled:opacity-60">{enviando ? 'Enviando...' : 'Adicionar'}</button></form>
+            {erroSolicitacao && <p role="alert" className="mt-2 text-sm text-[#e2a99d]">{erroSolicitacao}</p>}
             {solicitacoesAmizade.map((solicitacao) => <div key={solicitacao.id} className="mt-3 rounded-xl border border-[#4a4842] p-3 text-sm"><p>{solicitacao.email} quer conversar com você.</p><div className="mt-2 flex gap-2"><button type="button" onClick={() => void aoResponderSolicitacao(solicitacao.id, true)} className="rounded-lg bg-[#c8bda9] px-3 py-2 text-xs font-semibold text-[#292825]">Aceitar</button><button type="button" onClick={() => void aoResponderSolicitacao(solicitacao.id, false)} className="rounded-lg border border-[#744d48] px-3 py-2 text-xs text-[#d89a8d]">Recusar</button></div></div>)}
             <div className="mt-4 space-y-2">{amigos.map((amigo) => <button type="button" key={amigo.friend_id} onClick={() => aoAbrirChat(amigo)} className="flex w-full items-center gap-3 rounded-xl border border-[#4a4842] px-3 py-3 text-left text-sm transition hover:bg-[#302f2b]"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#c8bda9] text-[#292825]">✉</span>{amigo.email}</button>)}</div>
           </div>
