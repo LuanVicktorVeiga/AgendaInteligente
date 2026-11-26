@@ -26,3 +26,4 @@ dist-ssr
 .env
 esquema_notas.sql
 migracao_colaboracao.sql
+ListaPendencias.md
