@@ -33,6 +33,11 @@ yarn-error.*
 # local env files
 .env*.local
 
+# local tooling and scaffold files
+/AGENTS.md
+/LICENSE
+/.claude/settings.json
+
 # typescript
 *.tsbuildinfo
 
